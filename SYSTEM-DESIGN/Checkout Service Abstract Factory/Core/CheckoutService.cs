@@ -11,7 +11,9 @@ public class CheckoutService(ICheckoutServiceFactoryProvider factoryProvider)
         var tax = taxService.CalculateTax(order);
         var shipping = shippingService.CalculateShipping(order);
 
-        var paymentResult = await paymentService.ProcessPaymentAsync(order, order.Subtotal, ct);
+        var totalAmount = order.Subtotal + tax + shipping;
+
+        var paymentResult = await paymentService.ChargeClientAsync(order, totalAmount, ct);
 
         if (!paymentResult.Succeeded)
         {
@@ -19,10 +21,10 @@ public class CheckoutService(ICheckoutServiceFactoryProvider factoryProvider)
         }
 
 
-        var invoiceRequest = new InvoiceRequest(order, order.Subtotal, tax, shipping, order.Subtotal, paymentResult.TransactionId);
+        var invoiceRequest = new InvoiceRequest(order, order.Subtotal, tax, shipping, totalAmount, paymentResult.TransactionId);
         var invoice = await invoiceService.GenerateInvoiceAsync(invoiceRequest, ct);
 
-        return new CheckoutResult(order.Subtotal, tax, shipping, order.Subtotal, paymentResult.TransactionId, invoice);
+        return new CheckoutResult(order.Subtotal, tax, shipping, totalAmount, paymentResult.TransactionId, invoice);
     }
     
 }

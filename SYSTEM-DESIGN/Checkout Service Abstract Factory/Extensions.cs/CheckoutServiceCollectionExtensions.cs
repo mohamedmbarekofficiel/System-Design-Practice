@@ -6,6 +6,8 @@ public static class CheckoutServiceCollectionExtensions
     {
         services.AddScoped<ICheckoutServiceFactoryProvider, CheckoutServiceFactoryProvider>();
 
+        services.AddScoped<CheckoutService>();
+
         services.AddScoped<ICheckoutServiceFactory, TNCheckoutServiceFactory>();
         services.AddScoped<ICheckoutServiceFactory, EUCheckoutServiceFactory>();
 
