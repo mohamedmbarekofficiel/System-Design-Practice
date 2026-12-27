@@ -1,6 +1,10 @@
-public enum RegionCode
+public readonly record struct RegionCode
 {
-    US,
-    EU,
-    TN,
+    public string Value { get; }
+    public RegionCode(string value)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(value);
+        Value = value.Trim().ToUpperInvariant();
+    }
+    public override string ToString() => Value;
 }

@@ -19,109 +19,55 @@ public class EUShippingCalculator : IShippingCalculator
     }
 }
 
-public class EUInvoiceGenerator : IInvoiceGenerator
+public class EUInvoiceGenerator(IPdfRenderer rendrer, TimeProvider Clock) : IInvoiceGenerator
 {
     public async Task<Invoice> GenerateInvoiceAsync(InvoiceRequest request, CancellationToken ct)
     {
         // Implement EU invoice generation logic here
-        string invoiceNumber = $"EU-{Guid.NewGuid()}";
+        string invoiceNumber = $"EU-{Clock.GetUtcNow}-{Guid.NewGuid()}";
         string contentType = "application/pdf";
-        byte[] content = await GeneratePdfInvoiceAsync(request, ct); // Assume this method generates a PDF invoice
+        byte[] content = await rendrer.RenderAsync(contentType, request, ct); // Assume this method generates a PDF invoice
 
         return new Invoice(invoiceNumber, request.Order.Currency, contentType, content);
     }
-
-    private Task<byte[]> GeneratePdfInvoiceAsync(InvoiceRequest request, CancellationToken ct)
-    {
-        // Placeholder for PDF generation logic
-        return Task.FromResult(new byte[0]); // Return an empty byte array for simplicity
-    }
 }
 
-public class EUGiftCardPayment : IPaymentMethod
+public class EUGiftCardPayment(IPaymentGateway paymentGateway) : IPaymentMethod
 {
     PaymentMethodKind IPaymentMethod.Kind => PaymentMethodKind.GiftCard;
 
-    Task<PaymentResult> IPaymentMethod.ProcessPaymentAsync(Order order, Money amount, CancellationToken ct)
+    async Task<PaymentResult> IPaymentMethod.ChargeClientAsync(Order order, Money amount, CancellationToken ct)
     {
         // Implement EU gift card payment processing logic here
-        bool paymentSucceeded = ProcessGiftCardPayment(order, amount); // Assume this method interacts with a payment provider
-
-        if (paymentSucceeded)
-        {
-            string transactionId = Guid.NewGuid().ToString(); // Simulate a transaction ID
-            return Task.FromResult(new PaymentResult(true, transactionId));
-        }
-        else
-        {
-            return Task.FromResult(new PaymentResult(false, failureReason: "Gift card payment failed"));
-        }
-    }
-
-    private bool ProcessGiftCardPayment(Order order, Money amount)
-    {
-        // Placeholder for gift card payment processing logic
-        return true; // Simulate a successful payment for simplicity
+        return await paymentGateway.ChargeClientAsync("eu-local-giftcard", amount, order.Id.ToString(), ct); // Assume this method interacts with a payment provider
     }
 }
 
-public class EUCardPayment : IPaymentMethod
+public class EUCardPayment(IPaymentGateway paymentGateway) : IPaymentMethod
 {
     PaymentMethodKind IPaymentMethod.Kind => PaymentMethodKind.Card;
 
-    Task<PaymentResult> IPaymentMethod.ProcessPaymentAsync(Order order, Money amount, CancellationToken ct)
+    async Task<PaymentResult> IPaymentMethod.ChargeClientAsync(Order order, Money amount, CancellationToken ct)
     {
         // Implement EU card payment processing logic here
-        bool paymentSucceeded = ProcessCardPayment(order, amount); // Assume this method interacts with a payment provider
-
-        if (paymentSucceeded)
-        {
-            string transactionId = Guid.NewGuid().ToString(); // Simulate a transaction ID
-            return Task.FromResult(new PaymentResult(true, transactionId));
-        }
-        else
-        {
-            return Task.FromResult(new PaymentResult(false, failureReason: "Card payment failed"));
-        }
-    }
-
-    private bool ProcessCardPayment(Order order, Money amount)
-    {
-        // Placeholder for card payment processing logic
-        return true; // Simulate a successful payment for simplicity
+        return await paymentGateway.ChargeClientAsync("eu-local-card", amount, order.Id.ToString(), ct); // Assume this method interacts with a payment provider 
     }
 }
 
-public class EUSepaTransferPayment : IPaymentMethod
+public class EUSepaTransferPayment(IPaymentGateway paymentGateway) : IPaymentMethod
 {
     PaymentMethodKind IPaymentMethod.Kind => PaymentMethodKind.SEPATransfer;
 
-    Task<PaymentResult> IPaymentMethod.ProcessPaymentAsync(Order order, Money amount, CancellationToken ct)
+    async Task<PaymentResult> IPaymentMethod.ChargeClientAsync(Order order, Money amount, CancellationToken ct)
     {
         // Implement EU SEPA transfer payment processing logic here
-        bool paymentSucceeded = ProcessSepaTransferPayment(order, amount); // Assume this method interacts with a payment provider
-
-        if (paymentSucceeded)
-        {
-            string transactionId = Guid.NewGuid().ToString(); // Simulate a transaction ID
-            return Task.FromResult(new PaymentResult(true, transactionId));
-        }
-        else
-        {
-            return Task.FromResult(new PaymentResult(false, failureReason: "SEPA transfer payment failed"));
-        }
-    }
-
-    private bool ProcessSepaTransferPayment(Order order, Money amount)
-    {
-        // Placeholder for SEPA transfer payment processing logic
-        return true; // Simulate a successful payment for simplicity
+        return await paymentGateway.ChargeClientAsync("eu-local-sepa", amount, order.Id.ToString(), ct); // Assume this method interacts with a payment provider
     }
 }
 
-public class EUCheckoutServiceFactory : ICheckoutServiceFactory
+internal sealed class EUCheckoutServiceFactory(IPaymentGateway paymentGateway, IPdfRenderer renderer, TimeProvider Clock) : ICheckoutServiceFactory
 {
-    public RegionCode Region => RegionCode.EU;
+    public RegionCode Region => new("EU");
 
     public ITaxCalculator CreateTaxCalculator()
     {
@@ -135,16 +81,17 @@ public class EUCheckoutServiceFactory : ICheckoutServiceFactory
 
     public IInvoiceGenerator CreateInvoiceGenerator()
     {
-        return new EUInvoiceGenerator();
+        return new EUInvoiceGenerator(renderer, Clock);
     }
 
     public IReadOnlyCollection<IPaymentMethod> CreatePaymentMethod()
     {
         return new List<IPaymentMethod>
         {
-            new EUGiftCardPayment(),
-            new EUCardPayment(),
-            new EUSepaTransferPayment()
+            new EUGiftCardPayment(paymentGateway),
+            new EUCardPayment(paymentGateway),
+            new EUSepaTransferPayment(paymentGateway)
         };
     }
+
 }

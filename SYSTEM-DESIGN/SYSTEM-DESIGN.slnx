@@ -1,3 +1,5 @@
 <Solution>
   <Project Path="SYSTEM-DESIGN/SOLID.csproj" />
+  <Project Path="SYSTEM-DESIGN/Checkout Service Abstract Factory/CheckoutServiceAbstractFactory.csproj" />
+  <Project Path="SYSTEM-DESIGN/Creational_Design_Patterns/Creational_Design_Patterns.csproj" />
 </Solution>

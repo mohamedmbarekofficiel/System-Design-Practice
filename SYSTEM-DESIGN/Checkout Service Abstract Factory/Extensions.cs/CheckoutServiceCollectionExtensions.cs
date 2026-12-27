@@ -9,6 +9,8 @@ public static class CheckoutServiceCollectionExtensions
         services.AddScoped<ICheckoutServiceFactory, TNCheckoutServiceFactory>();
         services.AddScoped<ICheckoutServiceFactory, EUCheckoutServiceFactory>();
 
+        services.AddSingleton(TimeProvider.System);
+        
         return services;
     }
 }

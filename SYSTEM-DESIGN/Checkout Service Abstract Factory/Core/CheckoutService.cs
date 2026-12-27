@@ -1,9 +1,9 @@
 public class CheckoutService(ICheckoutServiceFactoryProvider factoryProvider)
 {
-    public Task<CheckoutResult> CheckoutAsync(Order order, RegionCode regionCode, PaymentMethodKind paymentMethodKind, CancellationToken ct)
+    public async Task<CheckoutResult> CheckoutAsync(Order order, RegionCode regionCode, PaymentMethodKind paymentMethodKind, CancellationToken ct)
     {
         var factory = factoryProvider.GetFactory(regionCode);
-        var paymentService = factory.CreatePaymentMethod();
+        var paymentService = factory.CreatePaymentMethod().FirstOrDefault(x => x.Kind == paymentMethodKind) ?? throw new UnsupportedPaymentMethodException(regionCode, paymentMethodKind);
         var invoiceService = factory.CreateInvoiceGenerator();
         var taxService = factory.CreateTaxCalculator();
         var shippingService = factory.CreateShippingCalculator();
@@ -11,7 +11,7 @@ public class CheckoutService(ICheckoutServiceFactoryProvider factoryProvider)
         var tax = taxService.CalculateTax(order);
         var shipping = shippingService.CalculateShipping(order);
 
-        var paymentResult = paymentService.FirstOrDefault(x => x.Kind == paymentMethodKind)?.ProcessPaymentAsync(order, order.Subtotal, ct).Result;
+        var paymentResult = await paymentService.ProcessPaymentAsync(order, order.Subtotal, ct);
 
         if (!paymentResult.Succeeded)
         {
@@ -20,9 +20,9 @@ public class CheckoutService(ICheckoutServiceFactoryProvider factoryProvider)
 
 
         var invoiceRequest = new InvoiceRequest(order, order.Subtotal, tax, shipping, order.Subtotal, paymentResult.TransactionId);
-        var invoice = invoiceService.GenerateInvoiceAsync(invoiceRequest, ct);
+        var invoice = await invoiceService.GenerateInvoiceAsync(invoiceRequest, ct);
 
-        return Task.FromResult(new CheckoutResult(order.Subtotal, tax, shipping, order.Subtotal, paymentResult.TransactionId, invoice.Result));
+        return new CheckoutResult(order.Subtotal, tax, shipping, order.Subtotal, paymentResult.TransactionId, invoice);
     }
     
 }

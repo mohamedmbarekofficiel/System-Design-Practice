@@ -1,3 +1,5 @@
+using System.Formats.Asn1;
+
 public class TNTaxCalculator : ITaxCalculator
 {
     public Money CalculateTax(Order order)
@@ -19,58 +21,36 @@ public class TNShippingCalculator : IShippingCalculator
     }
 }
 
-public class TNInvoiceGenerator : IInvoiceGenerator
+public class TNInvoiceGenerator(IPdfRenderer renderer, TimeProvider Clock) : IInvoiceGenerator
 {
     public async Task<Invoice> GenerateInvoiceAsync(InvoiceRequest request, CancellationToken ct)
     {
         // TN invoice generation logic
-        string invoiceNumber = $"TN-{Guid.NewGuid()}";
+        string invoiceNumber = $"TN-{Clock.GetUtcNow}-{Guid.NewGuid()}";
         string contentType = "application/pdf";
-        byte[] content = await GeneratePdfInvoiceAsync(request, ct); // Assume this method generates a PDF invoice
+        byte[] content = await renderer.RenderAsync(contentType, request, ct); // Assume this method generates a PDF invoice
 
         return new Invoice(invoiceNumber, request.Order.Currency, contentType, content);
     }
-
-    private Task<byte[]> GeneratePdfInvoiceAsync(InvoiceRequest request, CancellationToken ct)
-    {
-        // Placeholder for PDF generation logic
-        return Task.FromResult(new byte[0]); // Return an empty byte array for simplicity
-    }
 }
 
 
-public class TNCardPayment : IPaymentMethod
-{   
+public class TNCardPayment(IPaymentGateway paymentGateway) : IPaymentMethod
+{
     PaymentMethodKind IPaymentMethod.Kind => PaymentMethodKind.Card;
 
-    Task<PaymentResult> IPaymentMethod.ProcessPaymentAsync(Order order, Money amount, CancellationToken ct)
+    async Task<PaymentResult> IPaymentMethod.ChargeClientAsync(Order order, Money amount, CancellationToken ct)
     {
         // TN card payment processing logic
-        bool paymentSucceeded = ProcessCardPayment(order, amount); // Assume this method interacts with a payment provider
+        return await paymentGateway.ChargeClientAsync("tn-local-card", amount, order.Id.ToString(), ct); // Assume this method interacts with a payment provider
 
-        if (paymentSucceeded)
-        {
-            string transactionId = Guid.NewGuid().ToString(); // Simulate a transaction ID
-            return Task.FromResult(new PaymentResult(true, transactionId));
-        }
-        else
-        {
-            return Task.FromResult(new PaymentResult(false, failureReason: "Card payment failed"));
-        }
-    }
-
-    private bool ProcessCardPayment(Order order, Money amount)
-    {
-        // Placeholder for card payment processing logic
-        return true; // Simulate a successful payment for simplicity
     }
 }
-
 public class TNCashPayment : IPaymentMethod
 {
     PaymentMethodKind IPaymentMethod.Kind => PaymentMethodKind.CashOnDelivery;
 
-    Task<PaymentResult> IPaymentMethod.ProcessPaymentAsync(Order order, Money amount, CancellationToken ct)
+    Task<PaymentResult> IPaymentMethod.ChargeClientAsync(Order order, Money amount, CancellationToken ct)
     {
         // TN cash payment processing logic
         bool paymentSucceeded = ProcessCashPayment(order, amount); // Assume this method interacts with a payment provider
@@ -82,7 +62,7 @@ public class TNCashPayment : IPaymentMethod
         }
         else
         {
-            return Task.FromResult(new PaymentResult(false, failureReason: "Cash payment failed"));
+            return Task.FromResult(new PaymentResult(false, FailureReason: "Cash payment failed"));
         }
     }
 
@@ -94,9 +74,9 @@ public class TNCashPayment : IPaymentMethod
 }
 
 
-public class TNCheckoutServiceFactory : ICheckoutServiceFactory
+internal sealed class TNCheckoutServiceFactory(IPaymentGateway gateway, IPdfRenderer renderer, TimeProvider Clock) : ICheckoutServiceFactory
 {
-    public RegionCode Region => RegionCode.TN;
+    public RegionCode Region => new("TN");
 
     public ITaxCalculator CreateTaxCalculator()
     {
@@ -110,14 +90,14 @@ public class TNCheckoutServiceFactory : ICheckoutServiceFactory
 
     public IInvoiceGenerator CreateInvoiceGenerator()
     {
-        return new TNInvoiceGenerator();
+        return new TNInvoiceGenerator(renderer, Clock);
     }
 
     public IReadOnlyCollection<IPaymentMethod> CreatePaymentMethod()
     {
         return new List<IPaymentMethod>
         {
-            new TNCardPayment(),
+            new TNCardPayment(gateway),
             new TNCashPayment()
         };
     }

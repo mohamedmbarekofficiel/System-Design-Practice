@@ -1,5 +1,7 @@
-public class Money(decimal Amount, string Currency)
+public readonly record struct Money(decimal Amount, string Currency)
 {
-    public decimal Amount { get; set; } = Amount;
-    public string Currency { get; set; } = Currency;
+    public static Money operator +(Money a, Money b) =>
+        a.Currency == b.Currency
+            ? new Money(a.Amount + b.Amount, a.Currency)
+            : throw new InvalidOperationException($"Currency mismatch: {a.Currency} vs {b.Currency}.");
 }
