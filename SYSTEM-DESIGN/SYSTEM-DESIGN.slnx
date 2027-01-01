@@ -1,5 +1,7 @@
 <Solution>
-  <Project Path="SYSTEM-DESIGN/SOLID.csproj" />
-  <Project Path="SYSTEM-DESIGN/Checkout Service Abstract Factory/CheckoutServiceAbstractFactory.csproj" />
-  <Project Path="SYSTEM-DESIGN/Creational_Design_Patterns/Creational_Design_Patterns.csproj" />
+  <Project Path="Checkout Service Abstract Factory\Checkout Service Abstract Factory.csproj" />
+  <Project Path="Creational_Design_Patterns\Creational_Design_Patterns.csproj" />
+  <Project Path="Report Generator Builder with director pattern/Report Generator Builder with director pattern.csproj" Id="4bbc6934-1d80-4f13-b597-541a45e04318" />
+  <Project Path="SOLID\SOLID.csproj" />
+  <Project Path="TestsProject/TestsProject.csproj" Id="b2d154c8-eec9-4552-823c-491084b387d6" />
 </Solution>
